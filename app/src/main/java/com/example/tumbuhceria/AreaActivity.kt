@@ -3,6 +3,7 @@ package com.example.tumbuhceria
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -18,26 +19,49 @@ class AreaActivity : AppCompatActivity() {
         const val EXTRA_INDEX = "index"
     }
 
+    private lateinit var area: Area
+    private var color = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_area)
 
-        val area = areas[intent.getIntExtra(EXTRA_INDEX, 0)]
-        val color = ContextCompat.getColor(this, area.color)
+        area = areas[intent.getIntExtra(EXTRA_INDEX, 0)]
+        color = ContextCompat.getColor(this, area.color)
 
         findViewById<ScrollView>(R.id.rootArea).setBackgroundColor(color)
-        findViewById<TextView>(R.id.tvAreaEmoji).text = area.emoji
+        findViewById<TextView>(R.id.tvAreaEmoji).apply {
+            text = area.emoji
+            wobbleForever()
+        }
         findViewById<TextView>(R.id.tvAreaTitle).text = area.title
         findViewById<MaterialButton>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<MaterialButton>(R.id.btnMusic).bindMusicToggle()
+    }
 
+    override fun onResume() {
+        super.onResume()
+        Audio.play(this, Song.MENU)
+        buildGameList() // dibangun ulang agar bintang terbaik langsung terbarui setelah bermain
+    }
+
+    override fun onPause() {
+        Audio.pause()
+        super.onPause()
+    }
+
+    private fun buildGameList() {
         val list = findViewById<LinearLayout>(R.id.gameList)
+        list.removeAllViews()
 
-        area.games.forEach { game ->
+        area.games.forEachIndexed { i, game ->
             val best = Progress.bestStars(this, game.id)
+            val stars = "⭐".repeat(best) + "☆".repeat(ROUNDS - best)
 
             val button = MaterialButton(this).apply {
-                text = "${game.emoji}  ${game.title}\nTerbaik: $best dari $ROUNDS ⭐"
+                text = "${game.emoji}  ${game.title}\n$stars"
                 textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
                 isAllCaps = false
                 setTextColor(color)
                 backgroundTintList = ColorStateList.valueOf(Color.WHITE)
@@ -60,6 +84,7 @@ class AreaActivity : AppCompatActivity() {
             }
 
             list.addView(button)
+            button.slideUpIn(delay = 70L * i)
         }
     }
 }

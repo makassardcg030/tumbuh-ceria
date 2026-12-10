@@ -3,19 +3,33 @@ package com.example.tumbuhceria
 import android.content.Context
 
 /**
- * Menyimpan skor terbaik per permainan secara lokal di perangkat.
+ * Menyimpan skor terbaik per permainan dan pilihan musik secara lokal di perangkat.
  * Tidak ada data pribadi anak yang disimpan atau dikirim.
  */
 object Progress {
     private const val PREFS = "tumbuh_ceria_progress"
+    private const val KEY_MUSIC = "musik_aktif"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun bestStars(context: Context, gameId: String): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(gameId, 0)
+        prefs(context).getInt(gameId, 0)
 
     fun saveBest(context: Context, gameId: String, stars: Int) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (stars > prefs.getInt(gameId, 0)) {
-            prefs.edit().putInt(gameId, stars).apply()
+        if (stars > bestStars(context, gameId)) {
+            prefs(context).edit().putInt(gameId, stars).apply()
         }
+    }
+
+    /** Total bintang terbaik dari semua permainan. */
+    fun totalStars(context: Context): Int =
+        areas.sumOf { area -> area.games.sumOf { bestStars(context, it.id) } }
+
+    fun musicOn(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_MUSIC, true)
+
+    fun setMusicOn(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_MUSIC, on).apply()
     }
 }
