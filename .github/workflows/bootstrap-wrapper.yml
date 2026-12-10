@@ -1,0 +1,41 @@
+name: Bootstrap Gradle Wrapper
+
+# Jalankan SEKALI secara manual (Actions → Bootstrap Gradle Wrapper → Run workflow).
+# Membuat file gradlew, gradlew.bat, dan folder gradle/ lalu menyimpannya ke repo.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate wrapper
+        run: |
+          if [ -f gradlew ]; then
+            echo "Gradle wrapper sudah ada, tidak perlu dibuat ulang."
+            exit 0
+          fi
+          gradle wrapper --gradle-version 8.7
+          chmod +x gradlew
+
+      - name: Commit wrapper
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add gradlew gradlew.bat gradle
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan untuk di-commit."
+            exit 0
+          fi
+          git commit -m "Tambah Gradle wrapper"
+          git push
