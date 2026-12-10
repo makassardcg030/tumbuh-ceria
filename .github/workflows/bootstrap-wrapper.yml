@@ -13,12 +13,13 @@ jobs:
   bootstrap:
     runs-on: ubuntu-latest
     steps:
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: '17'
       - uses: actions/checkout@v4
+
+      # Gradle 8.7 hanya kompatibel sampai Java 22; runner bisa memakai JDK yang lebih baru.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
         with:
