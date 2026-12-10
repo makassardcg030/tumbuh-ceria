@@ -2,11 +2,18 @@ package com.example.tumbuhceria
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.example.tumbuhceria.databinding.ActivityGameBinding
@@ -18,15 +25,30 @@ class GameActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_GAME = "game"
         private val PRAISE = listOf("Hebat!", "Pintar sekali!", "Keren!", "Luar biasa!", "Mantap!")
+
+        /** Warna-warni pilihan jawaban, diputar berurutan. */
+        private val TONES = intArrayOf(
+            0xFFE5533D.toInt(), 0xFF3F7DF0.toInt(), 0xFF1FA463.toInt(),
+            0xFFD17B00.toInt(), 0xFF8E5CF0.toInt()
+        )
+        private val CORRECT_GREEN = 0xFF1FA463.toInt()
+
+        /** Nada do-re-mi-fa-sol-la-si-do untuk setiap ketukan: makin banyak makin tinggi. */
+        private val SCALE = intArrayOf(72, 74, 76, 77, 79, 81, 83, 84)
+
+        /** Bintang hanya diberikan bila benar pada percobaan pertama, supaya skor bermakna. */
+        private const val STAR_ONLY_FIRST_TRY = true
     }
 
     private lateinit var binding: ActivityGameBinding
     private lateinit var game: Game
+    private val handler = Handler(Looper.getMainLooper())
     private var areaColor = 0
     private var rounds: List<Round> = emptyList()
     private var index = 0
     private var stars = 0
     private var locked = false
+    private var missed = false
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
@@ -44,7 +66,8 @@ class GameActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnHome.setOnClickListener { finish() }
         binding.btnReplay.setOnClickListener { startGame() }
-        binding.btnSpeak.setOnClickListener { speak(rounds[index].prompt) }
+        binding.btnSpeak.setOnClickListener { speak(rounds[index].speech) }
+        binding.btnMusic.bindMusicToggle()
 
         // Suara dibaca dengan Text-to-Speech bawaan Android, tanpa perlu izin apa pun.
         tts = TextToSpeech(this) { status ->
@@ -52,14 +75,37 @@ class GameActivity : AppCompatActivity() {
                 val result = tts?.setLanguage(Locale("id", "ID"))
                 ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                         result != TextToSpeech.LANG_NOT_SUPPORTED
-                if (ttsReady && rounds.isNotEmpty()) speak(rounds[index].prompt)
+                if (ttsReady && rounds.isNotEmpty() && binding.layoutPlay.visibility == View.VISIBLE) {
+                    speak(rounds[index].speech)
+                }
             }
         }
 
         startGame()
     }
 
+    override fun onResume() {
+        super.onResume()
+        Audio.play(this, Song.PLAY)
+    }
+
+    override fun onPause() {
+        Audio.pause()
+        tts?.stop()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+
+    // ---------- ALUR PERMAINAN ----------
+
     private fun startGame() {
+        handler.removeCallbacksAndMessages(null)
         rounds = game.makeRounds()
         index = 0
         stars = 0
@@ -73,50 +119,30 @@ class GameActivity : AppCompatActivity() {
     private fun showRound() {
         val round = rounds[index]
         locked = false
+        missed = false
         binding.tvTitle.text = "${game.title}  ${index + 1}/${rounds.size}"
         binding.progressBar.progress = index
         binding.tvStars.text = "⭐ $stars"
-        binding.tvEmoji.text = round.emoji
+
+        binding.tvEmoji.apply {
+            text = round.emoji
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, round.size.toFloat())
+            popIn()
+        }
         binding.tvPrompt.text = round.prompt
+
+        binding.tapContainer.removeAllViews()
+        binding.tapContainer.visibility = View.GONE
+        binding.slotsContainer.removeAllViews()
+        binding.slotsContainer.visibility = View.GONE
         binding.optionsContainer.removeAllViews()
-        round.options.forEachIndexed { choice, label -> addOption(label, choice) }
-        speak(round.prompt)
-    }
 
-    private fun addOption(label: String, choice: Int) {
-        val button = MaterialButton(this).apply {
-            text = label
-            textSize = 24f
-            isAllCaps = false
-            setTextColor(areaColor)
-            backgroundTintList = ColorStateList.valueOf(Color.WHITE)
-            cornerRadius = dp(24)
-            minimumHeight = dp(80)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
+        when (round.kind) {
+            Kind.CHOICE -> setupChoice(round)
+            Kind.TAP_COUNT -> setupTapCount(round)
+            Kind.SPELL -> setupSpell(round)
         }
-        button.setOnClickListener { onAnswer(choice, button) }
-        binding.optionsContainer.addView(button)
-    }
-
-    private fun onAnswer(choice: Int, button: MaterialButton) {
-        if (locked) return
-
-        if (choice == rounds[index].answer) {
-            locked = true
-            stars++
-            binding.tvStars.text = "⭐ $stars"
-            button.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#B9F6CA"))
-            button.bounce()
-            speak(PRAISE.random())
-            binding.root.postDelayed({ if (!isDestroyed) next() }, 1300)
-        } else {
-            // Tidak ada kata "salah". Anak diajak mencoba lagi dengan lembut.
-            button.shake()
-            speak("Coba lagi ya")
-        }
+        speak(round.speech)
     }
 
     private fun next() {
@@ -131,19 +157,245 @@ class GameActivity : AppCompatActivity() {
         binding.layoutEnd.visibility = View.VISIBLE
 
         val perfect = stars == rounds.size
-        binding.tvEndEmoji.text = if (perfect) "🏆" else "🌟"
-        binding.tvEndTitle.text = if (perfect) "Hebat sekali!" else "Kerja bagus!"
-        binding.tvEndScore.text = "Kamu dapat $stars dari ${rounds.size} bintang ⭐"
+        binding.tvEndEmoji.text = when {
+            perfect -> "🏆"
+            stars >= 3 -> "🌟"
+            else -> "🌱"
+        }
+        binding.tvEndTitle.text = when {
+            perfect -> "Hebat sekali!"
+            stars >= 3 -> "Kerja bagus!"
+            else -> "Ayo main lagi, pasti bisa!"
+        }
+        binding.tvEndStars.text = "⭐".repeat(stars) + "☆".repeat(rounds.size - stars)
+        binding.tvEndScore.text = "Kamu dapat $stars dari ${rounds.size} bintang"
+        binding.tvEndEmoji.popIn()
+
+        Audio.win(this)
+        binding.rootGame.post { binding.rootGame.confetti(if (perfect) 46 else 26) }
         speak("${binding.tvEndTitle.text}. Kamu dapat $stars bintang")
     }
 
-    private fun speak(text: String) {
-        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tumbuh")
+    /** Dipanggil setelah soal terjawab benar. Memberi bintang, suara, konfeti, lalu lanjut. */
+    private fun celebrate(speech: String, big: Boolean = false, nextDelay: Long = 1500) {
+        locked = true
+        val earned = !STAR_ONLY_FIRST_TRY || !missed
+        if (earned) stars++
+        binding.tvStars.text = "⭐ $stars"
+        if (earned) binding.tvStars.bounce()
+
+        if (big) Audio.win(this) else Audio.correct(this)
+        binding.rootGame.confetti(if (big) 34 else 20)
+        speak(if (earned) speech else "Bagus, sudah benar!")
+        handler.postDelayed({ next() }, nextDelay)
     }
 
-    override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
-        super.onDestroy()
+    // ---------- MODE 1: PILIH JAWABAN ----------
+
+    private fun setupChoice(round: Round) {
+        // Pilihan pendek (huruf, angka, satu gambar) dibuat berjajar besar. Selebihnya menurun.
+        val compact = round.options.size >= 3 &&
+                round.options.all { it.codePointCount(0, it.length) <= 2 }
+        binding.optionsContainer.orientation =
+            if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+
+        round.options.forEachIndexed { choice, label ->
+            val button = makeOption(label, choice, compact)
+            button.setOnClickListener { onAnswer(choice, button) }
+            binding.optionsContainer.addView(button)
+            button.popIn(delay = 70L * choice)
+        }
+    }
+
+    private fun onAnswer(choice: Int, button: MaterialButton) {
+        if (locked) return
+
+        if (choice == rounds[index].answer) {
+            button.backgroundTintList = ColorStateList.valueOf(0xFFB9F6CA.toInt())
+            button.strokeColor = ColorStateList.valueOf(CORRECT_GREEN)
+            button.setTextColor(CORRECT_GREEN)
+            button.bounce()
+            celebrate(PRAISE.random())
+        } else {
+            // Tidak ada kata "salah". Anak diajak mencoba lagi dengan lembut.
+            missed = true
+            button.shake()
+            button.isEnabled = false
+            button.alpha = 0.45f
+            Audio.wrong(this)
+            speak("Coba lagi ya")
+        }
+    }
+
+    private fun makeOption(label: String, position: Int, compact: Boolean): MaterialButton {
+        val tone = TONES[position % TONES.size]
+        return MaterialButton(this).apply {
+            text = label
+            textSize = if (compact) 38f else 22f
+            typeface = Typeface.DEFAULT_BOLD
+            isAllCaps = false
+            setTextColor(tone)
+            backgroundTintList = ColorStateList.valueOf(Color.WHITE)
+            strokeColor = ColorStateList.valueOf(tone)
+            strokeWidth = dp(4)
+            cornerRadius = dp(24)
+            insetTop = 0
+            insetBottom = 0
+            minimumHeight = dp(if (compact) 92 else 76)
+            if (compact) {
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply {
+                        marginStart = dp(5)
+                        marginEnd = dp(5)
+                    }
+            } else {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) }
+            }
+        }
+    }
+
+    // ---------- MODE 2: KETUK & HITUNG ----------
+
+    private fun setupTapCount(round: Round) {
+        val container = binding.tapContainer
+        container.visibility = View.VISIBLE
+        var counted = 0
+
+        // 5 benda -> 3 + 2, 8 benda -> 4 + 4, supaya selalu muat di layar.
+        val perRow = if (round.count <= 4) round.count else (round.count + 1) / 2
+
+        (0 until round.count).chunked(perRow).forEach { ids ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            ids.forEach { _ ->
+                val item = TextView(this).apply {
+                    text = round.tapEmoji
+                    textSize = 44f
+                    gravity = Gravity.CENTER
+                }
+                val badge = TextView(this).apply {
+                    textSize = 22f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setTextColor(areaColor)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.WHITE)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+                    visibility = View.INVISIBLE
+                }
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(7), dp(4), dp(7), dp(6))
+                }
+                cell.addView(item)
+                cell.addView(badge)
+
+                cell.setOnClickListener {
+                    if (locked || badge.visibility == View.VISIBLE) return@setOnClickListener
+                    counted++
+                    badge.text = counted.toString()
+                    badge.visibility = View.VISIBLE
+                    badge.popIn()
+                    item.bounce()
+                    Audio.note(this, SCALE[(counted - 1) % SCALE.size])
+                    speak(numberWords[counted])
+                    if (counted == round.count) {
+                        // Hitungan selesai: tunggu sebentar agar "delapan" tidak terpotong.
+                        locked = true
+                        handler.postDelayed({
+                            if (isDestroyed) return@postDelayed
+                            locked = false
+                            celebrate(
+                                "Ada ${numberWords[round.count]} ${round.tapName}. Hebat!",
+                                big = true, nextDelay = 2300
+                            )
+                        }, 900)
+                    }
+                }
+                row.addView(cell)
+                cell.popIn(delay = 60L * (counted + row.childCount))
+            }
+            container.addView(row)
+        }
+    }
+
+    // ---------- MODE 3: SUSUN HURUF ----------
+
+    private fun setupSpell(round: Round) {
+        val slots = binding.slotsContainer
+        slots.visibility = View.VISIBLE
+
+        val slotViews = round.word.map {
+            TextView(this).apply {
+                textSize = 34f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(areaColor)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat()
+                    setColor(0x55FFFFFF)
+                }
+                layoutParams = LinearLayout.LayoutParams(0, dp(66), 1f).apply {
+                    marginStart = dp(4)
+                    marginEnd = dp(4)
+                }
+            }
+        }
+        slotViews.forEach { slots.addView(it) }
+
+        binding.optionsContainer.orientation = LinearLayout.HORIZONTAL
+        var filled = 0
+
+        round.options.forEachIndexed { position, letter ->
+            val tile = makeOption(letter, position, compact = true)
+            tile.setOnClickListener {
+                if (locked) return@setOnClickListener
+
+                if (letter == round.word[filled].toString()) {
+                    slotViews[filled].apply {
+                        text = letter
+                        (background as GradientDrawable).setColor(Color.WHITE)
+                        popIn()
+                    }
+                    filled++
+                    tile.isEnabled = false
+                    tile.alpha = 0.25f
+                    Audio.note(this, SCALE[(filled - 1) % SCALE.size])
+                    speak(letter)
+
+                    if (filled == round.word.length) {
+                        locked = true
+                        handler.postDelayed({
+                            if (isDestroyed) return@postDelayed
+                            celebrate("${round.word.lowercase()}. ${PRAISE.random()}", nextDelay = 2200)
+                        }, 700)
+                    }
+                } else {
+                    missed = true
+                    tile.shake()
+                    Audio.wrong(this)
+                    speak("Coba lagi ya")
+                }
+            }
+            binding.optionsContainer.addView(tile)
+            tile.popIn(delay = 70L * position)
+        }
+    }
+
+    // ---------- SUARA ----------
+
+    private fun speak(text: String) {
+        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tumbuh")
     }
 }

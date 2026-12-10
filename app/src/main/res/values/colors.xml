@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="area_berhitung">#12A5B8</color>
+    <color name="area_huruf">#E5533D</color>
     <color name="area_kognitif">#4A7CF0</color>
     <color name="area_bahasa">#FF8A3D</color>
     <color name="area_motorik">#2BB673</color>
