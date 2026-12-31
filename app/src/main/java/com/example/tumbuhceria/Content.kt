@@ -348,6 +348,48 @@ private fun tidyUp() = List(ROUNDS) {
     choice(place, wrong, emoji, "Barang ini disimpan di mana?", size = 88)
 }
 
+// ---------- TAMBAHAN USIA 4-5 TAHUN ----------
+
+private fun syllables() = List(ROUNDS) {
+    val consonant = "bcdmnpst".random()
+    val all = "aiueo".map { "$consonant$it" }.shuffled()
+    choice(all[0], all.subList(1, 3), "👂", "Mana suku kata ${all[0]}?", size = 88)
+}
+
+private val shapes = listOf(
+    "lingkaran" to "⚪", "kotak" to "⬜", "segitiga" to "🔺", "bintang" to "⭐", "hati" to "❤️"
+)
+
+private fun shapeMatch() = List(ROUNDS) {
+    val (name, picture) = shapes.random()
+    val wrong = shapes.filter { it.first != name }.shuffled().take(2).map { it.second }
+    choice(picture, wrong, "🔷", "Mana yang bentuknya $name?", size = 88)
+}
+
+private val bodyParts = listOf(
+    "👁️" to "mata", "👂" to "telinga", "👃" to "hidung", "👄" to "mulut", "✋" to "tangan", "🦶" to "kaki"
+)
+
+private fun bodyMatch() = List(ROUNDS) {
+    val (picture, name) = bodyParts.random()
+    val wrong = bodyParts.filter { it.second != name }.shuffled().take(2).map { it.first }
+    choice(picture, wrong, "🧒", "Mana gambar $name?", size = 88)
+}
+
+private val manners = listOf(
+    Routine("🎁", "Kalau diberi hadiah, kita bilang apa?", "Terima kasih", listOf("Diam saja", "Mana lagi")),
+    Routine("🙇", "Kalau tidak sengaja menyenggol teman, kita bilang apa?", "Maaf", listOf("Awas", "Biarkan saja")),
+    Routine("🙏", "Kalau mau minta bantuan, kita bilang apa?", "Tolong", listOf("Cepat", "Sini")),
+    Routine("🍚", "Sebelum makan, kita apa?", "Berdoa", listOf("Berteriak", "Berlari")),
+    Routine("🚪", "Mau masuk rumah orang, kita apa dulu?", "Ketuk pintu dan beri salam", listOf("Langsung masuk", "Tendang pintu")),
+    Routine("👵", "Bertemu kakek dan nenek, kita apa?", "Memberi salam", listOf("Bersembunyi", "Menjulurkan lidah"))
+)
+
+private fun goodManners() = List(ROUNDS) {
+    val r = manners.random()
+    choice(r.correct, r.wrong, r.emoji, r.question, size = 88)
+}
+
 // ---------- DAFTAR AREA ----------
 
 val areas: List<Area> = listOf(
@@ -362,13 +404,16 @@ val areas: List<Area> = listOf(
     Area("Huruf", "Kenali huruf & susun kata", "🔤", R.color.area_huruf, listOf(
         Game("kenali_huruf", "Dengar & Pilih Huruf", "👂", ::hearLetter),
         Game("huruf_besar_kecil", "Besar & Kecil", "🅰️", ::bigSmall),
+        Game("suku_kata", "Suku Kata", "🗣️", ::syllables),
         Game("huruf_awal", "Huruf Awal", "🔤", ::firstLetter),
         Game("huruf_hilang", "Huruf yang Hilang", "❓", ::missingLetter),
         Game("susun_huruf", "Susun Huruf", "🧩", ::spellWord)
     )),
     Area("Kognitif", "Warna & logika", "🧠", R.color.area_kognitif, listOf(
         Game("warna_ajaib", "Warna Ajaib", "🎨", ::colorMatch),
-        Game("mana_beda", "Mana yang Beda?", "🧐", ::oddOneOut)
+        Game("mana_beda", "Mana yang Beda?", "🧐", ::oddOneOut),
+        Game("bentuk", "Kenali Bentuk", "🔷", ::shapeMatch),
+        Game("anggota_tubuh", "Anggota Tubuh", "🧒", ::bodyMatch)
     )),
     Area("Bahasa", "Kosakata & suara", "💬", R.color.area_bahasa, listOf(
         Game("tebak_gambar", "Tebak Gambar", "🖼️", ::guessPicture),
@@ -380,7 +425,8 @@ val areas: List<Area> = listOf(
     )),
     Area("Sosial-Emosional", "Perasaan & berbagi", "💛", R.color.area_sosial, listOf(
         Game("tebak_perasaan", "Tebak Perasaan", "🙂", ::guessFeeling),
-        Game("berbagi_adil", "Berbagi Adil", "🤝", ::shareFairly)
+        Game("berbagi_adil", "Berbagi Adil", "🤝", ::shareFairly),
+        Game("adab_baik", "Adab Baik", "🙏", ::goodManners)
     )),
     Area("Kemandirian", "Kebiasaan & kerapian", "🌟", R.color.area_kemandirian, listOf(
         Game("urutan_kegiatan", "Urutan Kegiatan", "📅", ::routineSteps),

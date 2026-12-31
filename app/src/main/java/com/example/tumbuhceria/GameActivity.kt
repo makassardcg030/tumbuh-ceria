@@ -12,6 +12,8 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.addCallback
+import com.example.tumbuhceria.kunci.Aturan
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -24,6 +26,11 @@ class GameActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_GAME = "game"
+        const val EXTRA_PELAJARAN = "pelajaran"
+
+        /** true selama permainan bagian dari sesi belajar sedang di depan. */
+        var pelajaranTampil = false
+            private set
         private val PRAISE = listOf("Hebat!", "Pintar sekali!", "Keren!", "Luar biasa!", "Mantap!")
 
         /** Warna-warni pilihan jawaban, diputar berurutan. */
@@ -51,6 +58,7 @@ class GameActivity : AppCompatActivity() {
     private var missed = false
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var pelajaran = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +70,15 @@ class GameActivity : AppCompatActivity() {
         game = area.games.first { it.id == gameId }
         areaColor = ContextCompat.getColor(this, area.color)
         binding.rootGame.setBackgroundColor(areaColor)
+
+        pelajaran = intent.getBooleanExtra(EXTRA_PELAJARAN, false)
+        if (pelajaran) {
+            // Dalam sesi belajar permainan harus diselesaikan: tidak ada tombol kembali.
+            onBackPressedDispatcher.addCallback(this) { }
+            binding.btnBack.visibility = View.INVISIBLE
+            binding.btnReplay.visibility = View.GONE
+            binding.btnHome.text = "Lanjut ▶"
+        }
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnHome.setOnClickListener { finish() }
@@ -86,10 +103,12 @@ class GameActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        pelajaranTampil = pelajaran
         Audio.play(this, Song.PLAY)
     }
 
     override fun onPause() {
+        pelajaranTampil = false
         Audio.pause()
         tts?.stop()
         super.onPause()
@@ -152,6 +171,7 @@ class GameActivity : AppCompatActivity() {
 
     private fun finishGame() {
         Progress.saveBest(this, game.id, stars)
+        if (pelajaran) Aturan.tandaiSelesai(this, game.id)
         binding.progressBar.progress = rounds.size
         binding.layoutPlay.visibility = View.GONE
         binding.layoutEnd.visibility = View.VISIBLE

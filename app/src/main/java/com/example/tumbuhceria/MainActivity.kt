@@ -11,6 +11,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.example.tumbuhceria.kunci.Aturan
+import com.example.tumbuhceria.kunci.BelajarActivity
+import com.example.tumbuhceria.kunci.OrangTuaActivity
+import com.example.tumbuhceria.kunci.Pembaruan
+import com.example.tumbuhceria.kunci.PenjagaService
 
 class MainActivity : AppCompatActivity() {
 
@@ -30,10 +35,23 @@ class MainActivity : AppCompatActivity() {
             list.addView(card)
             card.slideUpIn(delay = 90L * index)
         }
+
+        list.addView(MaterialButton(this).apply {
+            text = "🔒 Menu Orang Tua"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@MainActivity, OrangTuaActivity::class.java)) }
+        })
+
+        Pembaruan.cek(this)
     }
 
     override fun onResume() {
         super.onResume()
+        if (Aturan.aktif(this)) PenjagaService.jalankan(this)
+        if (Aturan.belajar(this)) {
+            BelajarActivity.buka(this)
+            return
+        }
         Audio.play(this, Song.MENU)
         refreshStars()
     }
