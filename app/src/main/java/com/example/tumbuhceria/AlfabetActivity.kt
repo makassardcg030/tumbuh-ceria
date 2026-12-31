@@ -48,6 +48,17 @@ class AlfabetActivity : AppCompatActivity() {
         var dipilih: Char? = null
         val tombolHuruf = mutableListOf<MaterialButton>()
         fun bentuk(huruf: Char) = if (kecil) huruf.lowercaseChar().toString() else huruf.toString()
+        // Mode berurutan (bawaan): huruf berikutnya terbuka setelah huruf sebelumnya diketuk.
+        var acak = false
+        val terbuka = intArrayOf(0, 0) // jumlah huruf yang sudah diketuk: [besar, kecil]
+        fun indeksJenis() = if (kecil) 1 else 0
+        fun perbaruiKunci() {
+            tombolHuruf.forEachIndexed { i, t ->
+                val bisa = acak || i <= terbuka[indeksJenis()]
+                t.isEnabled = bisa
+                t.alpha = if (bisa) 1f else 0.35f
+            }
+        }
         fun tampilkan() {
             val huruf = dipilih ?: return
             val (kata, gambar) = contohHuruf[huruf - 'A']
@@ -75,11 +86,39 @@ class AlfabetActivity : AppCompatActivity() {
                 t.setTextColor(if (aktif) warna else Color.WHITE)
             }
             tombolHuruf.forEachIndexed { i, t -> t.text = bentuk('A' + i) }
-            tampilkan()
+            dipilih = null
+            besar.text = "🔤\nKetuk sebuah huruf"
+            perbaruiKunci()
         }
         jenis[0].setOnClickListener { gantiJenis(false) }
         jenis[1].setOnClickListener { gantiJenis(true) }
         kolom.addView(pilihan, LinearLayout.LayoutParams(-1, -2))
+
+        val pilihanMode = LinearLayout(this)
+        val mode = listOf("➡️ Berurutan", "🔀 Acak").map { label ->
+            MaterialButton(this).apply {
+                text = label
+                isAllCaps = false
+                strokeColor = ColorStateList.valueOf(Color.WHITE)
+                strokeWidth = dp(2)
+                pilihanMode.addView(this, LinearLayout.LayoutParams(0, dp(60), 1f).apply {
+                    marginStart = dp(4)
+                    marginEnd = dp(4)
+                })
+            }
+        }
+        fun gantiMode(pakaiAcak: Boolean) {
+            acak = pakaiAcak
+            mode.forEachIndexed { i, t ->
+                val aktif = (i == 1) == acak
+                t.backgroundTintList = ColorStateList.valueOf(if (aktif) Color.WHITE else warna)
+                t.setTextColor(if (aktif) warna else Color.WHITE)
+            }
+            perbaruiKunci()
+        }
+        mode[0].setOnClickListener { gantiMode(false) }
+        mode[1].setOnClickListener { gantiMode(true) }
+        kolom.addView(pilihanMode, LinearLayout.LayoutParams(-1, -2))
 
         val papan = GridLayout(this).apply { columnCount = 4 }
         ('A'..'Z').forEach { huruf ->
@@ -94,6 +133,11 @@ class AlfabetActivity : AppCompatActivity() {
                     bounce()
                     dipilih = huruf
                     tampilkan()
+                    val posisi = huruf - 'A'
+                    if (!acak && posisi == terbuka[indeksJenis()]) {
+                        terbuka[indeksJenis()] = posisi + 1
+                        perbaruiKunci()
+                    }
                     // Hurufnya cukup disebut sekali.
                     if (siap) tts?.speak("$huruf, $kata.", TextToSpeech.QUEUE_FLUSH, null, "huruf")
                 }
@@ -108,6 +152,7 @@ class AlfabetActivity : AppCompatActivity() {
         }
         kolom.addView(papan, LinearLayout.LayoutParams(-1, -2))
         gantiJenis(false)
+        gantiMode(false)
 
         setContentView(ScrollView(this).apply {
             setBackgroundColor(warna)
