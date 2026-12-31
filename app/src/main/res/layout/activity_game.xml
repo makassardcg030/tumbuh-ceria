@@ -131,6 +131,18 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="vertical" />
+
+        <!-- Muncul setelah jawaban benar, agar anak sempat menyimak penjelasannya. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLanjut"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@android:color/white"
+            android:minHeight="72dp"
+            android:text="Lanjut ▶"
+            android:textColor="@color/ink"
+            android:textSize="22sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout

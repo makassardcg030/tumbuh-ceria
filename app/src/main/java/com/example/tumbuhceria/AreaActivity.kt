@@ -54,6 +54,16 @@ class AreaActivity : AppCompatActivity() {
         val list = findViewById<LinearLayout>(R.id.gameList)
         list.removeAllViews()
 
+        if (area.title == "Huruf") {
+            list.addView(MaterialButton(this).apply {
+                text = "🔠  Urutan Alfabet"
+                textSize = 20f
+                isAllCaps = false
+                minimumHeight = dp(72)
+                setOnClickListener { startActivity(Intent(context, AlfabetActivity::class.java)) }
+            })
+        }
+
         area.games.forEachIndexed { i, game ->
             val best = Progress.bestStars(this, game.id)
             val stars = "⭐".repeat(best) + "☆".repeat(ROUNDS - best)
