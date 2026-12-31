@@ -43,22 +43,62 @@ class AlfabetActivity : AppCompatActivity() {
         }
         kolom.addView(besar)
 
+        // Huruf besar dan kecil ditampilkan terpisah.
+        var kecil = false
+        var dipilih: Char? = null
+        val tombolHuruf = mutableListOf<MaterialButton>()
+        fun bentuk(huruf: Char) = if (kecil) huruf.lowercaseChar().toString() else huruf.toString()
+        fun tampilkan() {
+            val huruf = dipilih ?: return
+            val (kata, gambar) = contohHuruf[huruf - 'A']
+            besar.text = "${bentuk(huruf)}\n$gambar $kata"
+        }
+
+        val pilihan = LinearLayout(this)
+        val jenis = listOf("ABC  Huruf Besar", "abc  Huruf Kecil").mapIndexed { i, label ->
+            MaterialButton(this).apply {
+                text = label
+                isAllCaps = false
+                strokeColor = ColorStateList.valueOf(Color.WHITE)
+                strokeWidth = dp(2)
+                pilihan.addView(this, LinearLayout.LayoutParams(0, dp(60), 1f).apply {
+                    marginStart = dp(4)
+                    marginEnd = dp(4)
+                })
+            }
+        }
+        fun gantiJenis(pakaiKecil: Boolean) {
+            kecil = pakaiKecil
+            jenis.forEachIndexed { i, t ->
+                val aktif = (i == 1) == kecil
+                t.backgroundTintList = ColorStateList.valueOf(if (aktif) Color.WHITE else warna)
+                t.setTextColor(if (aktif) warna else Color.WHITE)
+            }
+            tombolHuruf.forEachIndexed { i, t -> t.text = bentuk('A' + i) }
+            tampilkan()
+        }
+        jenis[0].setOnClickListener { gantiJenis(false) }
+        jenis[1].setOnClickListener { gantiJenis(true) }
+        kolom.addView(pilihan, LinearLayout.LayoutParams(-1, -2))
+
         val papan = GridLayout(this).apply { columnCount = 4 }
         ('A'..'Z').forEach { huruf ->
-            val (kata, gambar) = contohHuruf[huruf - 'A']
+            val kata = contohHuruf[huruf - 'A'].first
             val tombol = MaterialButton(this).apply {
-                text = "$huruf${huruf.lowercaseChar()}"
-                textSize = 26f
+                textSize = 30f
                 isAllCaps = false
                 setPadding(0, 0, 0, 0)
                 backgroundTintList = ColorStateList.valueOf(Color.WHITE)
                 setTextColor(warna)
                 setOnClickListener {
                     bounce()
-                    besar.text = "$huruf ${huruf.lowercaseChar()}\n$gambar $kata"
-                    if (siap) tts?.speak("$huruf. $huruf untuk $kata.", TextToSpeech.QUEUE_FLUSH, null, "huruf")
+                    dipilih = huruf
+                    tampilkan()
+                    // Hurufnya cukup disebut sekali.
+                    if (siap) tts?.speak("$huruf, $kata.", TextToSpeech.QUEUE_FLUSH, null, "huruf")
                 }
             }
+            tombolHuruf.add(tombol)
             papan.addView(tombol, GridLayout.LayoutParams().apply {
                 width = 0
                 height = dp(80)
@@ -67,6 +107,7 @@ class AlfabetActivity : AppCompatActivity() {
             })
         }
         kolom.addView(papan, LinearLayout.LayoutParams(-1, -2))
+        gantiJenis(false)
 
         setContentView(ScrollView(this).apply {
             setBackgroundColor(warna)
