@@ -1,11 +1,15 @@
 package com.example.tumbuhceria.kunci
 
+import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.appcompat.app.AppCompatActivity
+import com.example.tumbuhceria.Progress
+import com.example.tumbuhceria.areas
 
 /** Pengaturan batas waktu, hanya bisa dibuka dengan PIN. */
 class OrangTuaActivity : AppCompatActivity() {
@@ -102,6 +106,42 @@ class OrangTuaActivity : AppCompatActivity() {
             Pengunci.lepasBeranda(this)
             stopService(Intent(this, PenjagaService::class.java))
             gambar()
+        }
+
+        kolom.tulisan("Pelajaran pertama", 20f)
+        val permainan = areas.flatMap { it.games }
+        val pilihan = permainan.indexOfFirst { it.id == Aturan.pelajaranPertama(this) }.coerceAtLeast(0)
+        kolom.tombol("${permainan[pilihan].emoji} ${permainan[pilihan].title}") {
+            AlertDialog.Builder(this)
+                .setTitle("Pelajaran pertama")
+                .setSingleChoiceItems(permainan.map { "${it.emoji} ${it.title}" }.toTypedArray(), pilihan) { dialog, i ->
+                    Aturan.setPelajaranPertama(this, permainan[i].id)
+                    dialog.dismiss()
+                    gambar()
+                }
+                .show()
+        }
+
+        kolom.tulisan("Ucapkan huruf: berikutnya mulai dari ${'A' + Progress.hurufMulai(this)}.")
+        val jumlah = kolomAngka("Jumlah huruf per sesi (1-26)")
+        jumlah.setText(Progress.hurufPerSesi(this).toString())
+        kolom.addView(jumlah)
+        kolom.tombol("Simpan jumlah huruf") {
+            val n = jumlah.text.toString().toIntOrNull()
+            if (n == null || n !in 1..26) Pembaruan.pesan(this, "Isi 1 sampai 26")
+            else {
+                Progress.setHurufPerSesi(this, n)
+                Pembaruan.pesan(this, "Disimpan")
+            }
+        }
+        kolom.tombol("Mulai lagi dari A") {
+            Progress.setHurufMulai(this, 0)
+            gambar()
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            kolom.tombol("🎤 Izinkan mikrofon") {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            }
         }
 
         kolom.tombol("Cek pembaruan") { Pembaruan.cek(this, beriTahu = true) }

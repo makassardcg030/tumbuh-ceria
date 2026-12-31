@@ -22,6 +22,19 @@ object Progress {
         }
     }
 
+    /** Posisi huruf berikutnya pada latihan ucapkan (0 = A). */
+    fun hurufMulai(context: Context): Int = prefs(context).getInt("huruf_mulai", 0)
+
+    fun setHurufMulai(context: Context, posisi: Int) {
+        prefs(context).edit().putInt("huruf_mulai", posisi % 26).apply()
+    }
+
+    fun hurufPerSesi(context: Context): Int = prefs(context).getInt("huruf_per_sesi", 6)
+
+    fun setHurufPerSesi(context: Context, jumlah: Int) {
+        prefs(context).edit().putInt("huruf_per_sesi", jumlah).apply()
+    }
+
     /** Total bintang terbaik dari semua permainan. */
     fun totalStars(context: Context): Int =
         areas.sumOf { area -> area.games.sumOf { bestStars(context, it.id) } }

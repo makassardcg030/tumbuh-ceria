@@ -30,6 +30,13 @@ object Pengunci {
     fun terapkanPembatasan(c: Context, aktif: Boolean) {
         if (!pemilik(c)) return
         val d = dpm(c)
+        if (aktif) {
+            // Mikrofon untuk latihan ucapkan huruf diizinkan langsung.
+            d.setPermissionGrantState(
+                admin(c), c.packageName, android.Manifest.permission.RECORD_AUDIO,
+                DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+            )
+        }
         if (aktif) d.addUserRestriction(admin(c), UserManager.DISALLOW_SAFE_BOOT)
         else d.clearUserRestriction(admin(c), UserManager.DISALLOW_SAFE_BOOT)
         if (Build.VERSION.SDK_INT >= 30) {

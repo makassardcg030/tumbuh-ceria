@@ -13,7 +13,10 @@ enum class Kind {
     TAP_COUNT,
 
     /** Susun huruf-huruf acak menjadi sebuah kata. */
-    SPELL
+    SPELL,
+
+    /** Dengar huruf lalu ucapkan ke mikrofon. */
+    SPEAK
 }
 
 data class Round(
@@ -390,6 +393,20 @@ private fun goodManners() = List(ROUNDS) {
     choice(r.correct, r.wrong, r.emoji, r.question, size = 88)
 }
 
+// ---------- DENGAR & UCAPKAN ----------
+
+/** Seluruh alfabet berurutan; GameActivity mengambil beberapa huruf tiap sesi. */
+private fun sayLetters() = ('A'..'Z').map { l ->
+    Round(
+        emoji = "$l ${l.lowercaseChar()}",
+        prompt = "Dengarkan, lalu ucapkan!",
+        speech = "Huruf $l. Ayo ucapkan, $l",
+        kind = Kind.SPEAK,
+        size = 120,
+        word = l.toString()
+    )
+}
+
 // ---------- DAFTAR AREA ----------
 
 val areas: List<Area> = listOf(
@@ -402,6 +419,7 @@ val areas: List<Area> = listOf(
         Game("angka_berikutnya", "Angka Berikutnya", "➡️", ::nextNumber)
     )),
     Area("Huruf", "Kenali huruf & susun kata", "🔤", R.color.area_huruf, listOf(
+        Game("ucap_huruf", "Dengar & Ucapkan Huruf", "🎤", ::sayLetters),
         Game("kenali_huruf", "Dengar & Pilih Huruf", "👂", ::hearLetter),
         Game("huruf_besar_kecil", "Besar & Kecil", "🅰️", ::bigSmall),
         Game("suku_kata", "Suku Kata", "🗣️", ::syllables),

@@ -14,6 +14,14 @@ Buka aplikasi → **Menu Orang Tua** (paling bawah) → buat PIN → isi menit �
 - Waktu habis → 4 permainan (huruf, angka, sekitar, adab). Selesai → HP bebas lagi dan waktu diisi penuh.
 - HP dimatikan saat belajar → setelah menyala kembali ke layar belajar, permainan yang sudah selesai tetap tercatat.
 
+## Latihan ucapkan huruf
+
+Pelajaran pertama bawaan: anak mendengar huruf lalu mengucapkannya, berurutan A–Z (6 huruf per sesi). Keduanya bisa diubah di Menu Orang Tua.
+
+- Izinkan mikrofon lewat Menu Orang Tua.
+- Perlu layanan suara Google. Agar jalan tanpa internet, unduh bahasa Indonesia untuk pengenalan suara offline. Suara anak dapat diproses oleh layanan tersebut.
+- Pengenalan satu huruf tidak selalu tepat. Setelah 3 kali belum dikenali, muncul tombol untuk lanjut.
+
 ## Kunci ketat (sekali saja, perlu komputer)
 
 Pasang **APK rilis** (bukan debug). Lakukan di HP anak:

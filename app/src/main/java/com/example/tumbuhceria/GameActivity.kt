@@ -1,5 +1,7 @@
 package com.example.tumbuhceria
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -8,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -59,6 +62,10 @@ class GameActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pelajaran = false
+    private val pendengar by lazy { Pendengar(this) }
+    private var menungguDengar = false
+    private var percobaan = 0
+    private var didepan = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,7 +90,10 @@ class GameActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnHome.setOnClickListener { finish() }
         binding.btnReplay.setOnClickListener { startGame() }
-        binding.btnSpeak.setOnClickListener { speak(rounds[index].speech) }
+        binding.btnSpeak.setOnClickListener {
+            if (rounds[index].kind != Kind.SPEAK) speak(rounds[index].speech)
+            else if (!locked) bacakanLaluDengar()
+        }
         binding.btnMusic.bindMusicToggle()
 
         // Suara dibaca dengan Text-to-Speech bawaan Android, tanpa perlu izin apa pun.
@@ -92,23 +102,38 @@ class GameActivity : AppCompatActivity() {
                 val result = tts?.setLanguage(Locale("id", "ID"))
                 ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                         result != TextToSpeech.LANG_NOT_SUPPORTED
+                // Mikrofon baru dibuka setelah contoh selesai dibacakan, agar tidak mendengar dirinya sendiri.
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+                    override fun onDone(utteranceId: String?) {
+                        handler.post { if (menungguDengar) mulaiDengar() }
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) = Unit
+                })
                 if (ttsReady && rounds.isNotEmpty() && binding.layoutPlay.visibility == View.VISIBLE) {
                     speak(rounds[index].speech)
                 }
             }
         }
 
+        if (game.id == "ucap_huruf") binding.btnMusic.visibility = View.GONE
         startGame()
     }
 
     override fun onResume() {
         super.onResume()
         pelajaranTampil = pelajaran
-        Audio.play(this, Song.PLAY)
+        didepan = true
+        // Musik dimatikan saat latihan bicara agar tidak masuk ke mikrofon.
+        if (game.id == "ucap_huruf") Audio.pause() else Audio.play(this, Song.PLAY)
     }
 
     override fun onPause() {
         pelajaranTampil = false
+        didepan = false
+        menungguDengar = false
+        pendengar.berhenti()
         Audio.pause()
         tts?.stop()
         super.onPause()
@@ -126,6 +151,9 @@ class GameActivity : AppCompatActivity() {
     private fun startGame() {
         handler.removeCallbacksAndMessages(null)
         rounds = game.makeRounds()
+        if (rounds.first().kind == Kind.SPEAK) {
+            rounds = rounds.drop(Progress.hurufMulai(this)).take(Progress.hurufPerSesi(this))
+        }
         index = 0
         stars = 0
         binding.layoutEnd.visibility = View.GONE
@@ -160,8 +188,9 @@ class GameActivity : AppCompatActivity() {
             Kind.CHOICE -> setupChoice(round)
             Kind.TAP_COUNT -> setupTapCount(round)
             Kind.SPELL -> setupSpell(round)
+            Kind.SPEAK -> setupSpeak()
         }
-        speak(round.speech)
+        if (round.kind == Kind.SPEAK) bacakanLaluDengar() else speak(round.speech)
     }
 
     private fun next() {
@@ -170,7 +199,11 @@ class GameActivity : AppCompatActivity() {
     }
 
     private fun finishGame() {
-        Progress.saveBest(this, game.id, stars)
+        // Bintang terbaik disimpan pada skala 0..ROUNDS karena jumlah huruf bisa diatur.
+        Progress.saveBest(this, game.id, stars * ROUNDS / rounds.size)
+        if (rounds.first().kind == Kind.SPEAK) {
+            Progress.setHurufMulai(this, rounds.last().word[0] - 'A' + 1)
+        }
         if (pelajaran) Aturan.tandaiSelesai(this, game.id)
         binding.progressBar.progress = rounds.size
         binding.layoutPlay.visibility = View.GONE
@@ -199,6 +232,8 @@ class GameActivity : AppCompatActivity() {
     /** Dipanggil setelah soal terjawab benar. Memberi bintang, suara, konfeti, lalu lanjut. */
     private fun celebrate(speech: String, big: Boolean = false, nextDelay: Long = 1500) {
         locked = true
+        menungguDengar = false
+        pendengar.berhenti()
         val earned = !STAR_ONLY_FIRST_TRY || !missed
         if (earned) stars++
         binding.tvStars.text = "⭐ $stars"
@@ -411,6 +446,69 @@ class GameActivity : AppCompatActivity() {
             binding.optionsContainer.addView(tile)
             tile.popIn(delay = 70L * position)
         }
+    }
+
+    // ---------- MODE 4: DENGAR & UCAPKAN ----------
+
+    private val tombolMik by lazy { makeOption("", 1, compact = false) }
+
+    private fun setupSpeak() {
+        pendengar.berhenti()
+        percobaan = 0
+        binding.optionsContainer.orientation = LinearLayout.VERTICAL
+        tombolMik.text = "🎤 Ucapkan"
+        tombolMik.setOnClickListener { if (!locked) mulaiDengar() }
+        binding.optionsContainer.addView(tombolMik)
+    }
+
+    private fun bacakanLaluDengar() {
+        pendengar.berhenti()
+        tombolMik.text = "🔊 Dengarkan..."
+        menungguDengar = true
+        speak(rounds[index].speech)
+        // Tanpa suara bacaan, langsung mendengarkan.
+        if (!ttsReady) tombolMik.text = "🎤 Ucapkan"
+    }
+
+    private fun mulaiDengar() {
+        menungguDengar = false
+        if (!didepan || locked) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            tombolLanjut("Mikrofon belum diizinkan. Minta bantuan orang tua.")
+            return
+        }
+        tombolMik.text = "👂 Aku mendengarkan..."
+        val huruf = rounds[index].word[0]
+        pendengar.dengar(huruf) { hasil ->
+            tombolMik.text = "🎤 Ucapkan"
+            when (hasil) {
+                Pendengar.Hasil.BENAR -> celebrate("${PRAISE.random()} Huruf $huruf")
+                Pendengar.Hasil.BELUM -> {
+                    missed = true
+                    tombolMik.shake()
+                    if (++percobaan >= 3) tombolLanjut("Sudah berusaha, bagus!") else {
+                        speak("Coba lagi ya. $huruf")
+                        menungguDengar = true
+                    }
+                }
+                Pendengar.Hasil.TIDAK_BISA -> tombolLanjut("Suara belum bisa dikenali. Ucapkan bersama orang tua.")
+            }
+        }
+    }
+
+    /** Jalan keluar agar anak tidak pernah tersangkut bila suaranya tidak dikenali. Tanpa bintang. */
+    private fun tombolLanjut(pesan: String) {
+        binding.tvPrompt.text = pesan
+        speak(pesan)
+        if (binding.optionsContainer.childCount > 1) return
+        val lanjut = makeOption("✅ Sudah saya ucapkan", 2, compact = false)
+        lanjut.setOnClickListener {
+            if (locked) return@setOnClickListener
+            locked = true
+            pendengar.berhenti()
+            next()
+        }
+        binding.optionsContainer.addView(lanjut)
     }
 
     // ---------- SUARA ----------

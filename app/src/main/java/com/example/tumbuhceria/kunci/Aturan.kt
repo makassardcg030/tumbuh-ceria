@@ -43,12 +43,18 @@ object Aturan {
         return true
     }
 
+    fun pelajaranPertama(c: Context): String = prefs(c).getString("pertama", null) ?: "ucap_huruf"
+
+    fun setPelajaranPertama(c: Context, id: String) {
+        prefs(c).edit().putString("pertama", id).apply()
+    }
+
     fun mulaiBelajar(c: Context) {
         val sesi = prefs(c).getInt("sesi", 0)
         prefs(c).edit()
             .putBoolean("belajar", true)
             .putLong("sisa_ms", 0)
-            .putString("pelajaran", Pelajaran.untukSesi(sesi).joinToString(","))
+            .putString("pelajaran", Pelajaran.untukSesi(sesi, pelajaranPertama(c)).joinToString(","))
             .putStringSet("selesai", emptySet())
             .putInt("sesi", sesi + 1)
             .commit()
