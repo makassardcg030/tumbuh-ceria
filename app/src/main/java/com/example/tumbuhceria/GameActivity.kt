@@ -64,6 +64,7 @@ class GameActivity : AppCompatActivity() {
     private val pendengar by lazy { Pendengar(this) }
     private var menungguDengar = false
     private var percobaan = 0
+    private var penjelasan = ""
     private var didepan = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,11 +87,16 @@ class GameActivity : AppCompatActivity() {
             binding.btnHome.text = "Lanjut ▶"
         }
 
+        binding.btnLanjut.setOnClickListener {
+            binding.btnLanjut.visibility = View.GONE
+            next()
+        }
         binding.btnBack.setOnClickListener { finish() }
         binding.btnHome.setOnClickListener { finish() }
         binding.btnReplay.setOnClickListener { startGame() }
         binding.btnSpeak.setOnClickListener {
-            if (rounds[index].kind != Kind.SPEAK) speak(rounds[index].speech)
+            if (binding.btnLanjut.visibility == View.VISIBLE) speak(penjelasan)
+            else if (rounds[index].kind != Kind.SPEAK) speak(rounds[index].speech)
             else if (!locked) bacakanLaluDengar()
         }
         binding.btnMusic.bindMusicToggle()
@@ -161,6 +167,7 @@ class GameActivity : AppCompatActivity() {
 
     private fun showRound() {
         val round = rounds[index]
+        binding.btnLanjut.visibility = View.GONE
         locked = false
         missed = false
         binding.tvTitle.text = "${game.title}  ${index + 1}/${rounds.size}"
@@ -226,7 +233,7 @@ class GameActivity : AppCompatActivity() {
     }
 
     /** Dipanggil setelah soal terjawab benar. Memberi bintang, suara, konfeti, lalu lanjut. */
-    private fun celebrate(speech: String, big: Boolean = false, nextDelay: Long = 1500) {
+    private fun celebrate(speech: String, big: Boolean = false) {
         locked = true
         menungguDengar = false
         pendengar.berhenti()
@@ -237,8 +244,15 @@ class GameActivity : AppCompatActivity() {
 
         if (big) Audio.win(this) else Audio.correct(this)
         binding.rootGame.confetti(if (big) 34 else 20)
-        speak(if (earned) speech else "Bagus, sudah benar!")
-        handler.postDelayed({ next() }, nextDelay)
+        // Ulas jawabannya; anak yang menekan Lanjut bila sudah paham.
+        val ulasan = rounds[index].ulasan.ifEmpty { speech }
+        binding.tvPrompt.text = "✅ $ulasan"
+        penjelasan = "${if (earned) PRAISE.random() else "Bagus, sudah benar!"} $ulasan"
+        speak(penjelasan)
+        handler.postDelayed({
+            binding.btnLanjut.visibility = View.VISIBLE
+            binding.btnLanjut.popIn()
+        }, 1500)
     }
 
     // ---------- MODE 1: PILIH JAWABAN ----------
@@ -266,7 +280,7 @@ class GameActivity : AppCompatActivity() {
             button.strokeColor = ColorStateList.valueOf(CORRECT_GREEN)
             button.setTextColor(CORRECT_GREEN)
             button.bounce()
-            celebrate(PRAISE.random())
+            celebrate("Jawabanmu benar.")
         } else {
             // Tidak ada kata "salah". Anak diajak mencoba lagi dengan lembut.
             missed = true
@@ -368,8 +382,8 @@ class GameActivity : AppCompatActivity() {
                             if (isDestroyed) return@postDelayed
                             locked = false
                             celebrate(
-                                "Ada ${numberWords[round.count]} ${round.tapName}. Hebat!",
-                                big = true, nextDelay = 2300
+                                "Ada ${numberWords[round.count]} ${round.tapName}.",
+                                big = true
                             )
                         }, 900)
                     }
@@ -429,7 +443,7 @@ class GameActivity : AppCompatActivity() {
                         locked = true
                         handler.postDelayed({
                             if (isDestroyed) return@postDelayed
-                            celebrate("${round.word.lowercase()}. ${PRAISE.random()}", nextDelay = 2200)
+                            celebrate(round.word.lowercase())
                         }, 700)
                     }
                 } else {
@@ -483,7 +497,7 @@ class GameActivity : AppCompatActivity() {
         pendengar.dengar(huruf, kata, siap) { hasil, ket ->
             tombolMik.text = "🎤 Ucapkan"
             when (hasil) {
-                Pendengar.Hasil.BENAR -> celebrate("${PRAISE.random()} $huruf, $kata")
+                Pendengar.Hasil.BENAR -> celebrate("$huruf untuk $kata.")
                 Pendengar.Hasil.BELUM -> {
                     missed = true
                     tombolMik.shake()

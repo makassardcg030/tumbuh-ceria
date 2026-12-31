@@ -44,6 +44,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".AlfabetActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".GameActivity"
             android:exported="false" />
 

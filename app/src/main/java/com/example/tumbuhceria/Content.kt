@@ -29,6 +29,8 @@ data class Round(
     val speech: String = prompt,
     /** Ukuran (sp) tulisan besar di atas soal. */
     val size: Int = 64,
+    /** Penjelasan yang ditampilkan dan dibacakan setelah jawaban benar. */
+    val ulasan: String = "",
     // Khusus TAP_COUNT
     val tapEmoji: String = "",
     val tapName: String = "",
@@ -93,6 +95,10 @@ private val animalSounds = listOf(
     Triple("🐑", "Mbeee!", "mbeee")
 )
 
+private val animalNames = mapOf(
+    "🐶" to "Anjing", "🐱" to "Kucing", "🐮" to "Sapi", "🐔" to "Ayam", "🦆" to "Bebek", "🐑" to "Domba"
+)
+
 private val toyPlaces = listOf(
     "🧸" to "Keranjang mainan", "📚" to "Rak buku", "👟" to "Rak sepatu", "🍽️" to "Rak piring"
 )
@@ -119,10 +125,11 @@ private fun choice(
     emoji: String,
     prompt: String,
     speech: String = prompt,
-    size: Int = 64
+    size: Int = 64,
+    ulasan: String = ""
 ): Round {
     val options = (listOf(correct) + wrong).shuffled()
-    return Round(emoji, prompt, options, options.indexOf(correct), speech = speech, size = size)
+    return Round(emoji, prompt, options, options.indexOf(correct), speech = speech, size = size, ulasan = ulasan)
 }
 
 /** Menyusun [n] benda menjadi baris-baris berisi paling banyak 5 benda. */
@@ -152,13 +159,15 @@ private fun howMany() = List(ROUNDS) {
     val (emoji, name) = countThings.random()
     val n = (1..10).random()
     val wrong = (1..10).filter { it != n }.shuffled().take(2).map { it.toString() }
-    choice(n.toString(), wrong, rows(emoji, n), "Ada berapa $name?", size = 40)
+    choice(n.toString(), wrong, rows(emoji, n), "Ada berapa $name?", size = 40,
+        ulasan = "Kita hitung: ${(1..n).joinToString(", ") { numberWords[it] }}. Ada ${numberWords[n]} $name.")
 }
 
 private fun hearNumber() = List(ROUNDS) {
     val n = (0..10).random()
     val wrong = (0..10).filter { it != n }.shuffled().take(2).map { it.toString() }
-    choice(n.toString(), wrong, "👂", "Mana angka ${numberWords[n]}?", size = 88)
+    choice(n.toString(), wrong, "👂", "Mana angka ${numberWords[n]}?", size = 88,
+        ulasan = "Ini angka $n, dibaca ${numberWords[n]}.")
 }
 
 private fun addFruit() = List(ROUNDS) {
@@ -173,7 +182,8 @@ private fun addFruit() = List(ROUNDS) {
         emoji = "${List(a) { e }.joinToString("")}  ➕  ${List(b) { e }.joinToString("")}",
         prompt = "$a + $b = ?",
         speech = "${numberWords[a]} tambah ${numberWords[b]} sama dengan berapa?",
-        size = 40
+        size = 40,
+        ulasan = "${numberWords[a]} tambah ${numberWords[b]} sama dengan ${numberWords[sum]}."
     )
 }
 
@@ -190,6 +200,7 @@ private fun moreOrLess() = List(ROUNDS) {
         prompt = if (askMore) "Mana yang lebih banyak?" else "Mana yang lebih sedikit?",
         options = options,
         answer = if (askMore) bigger else 1 - bigger,
+        ulasan = "${numberWords[maxOf(a, b)]} lebih banyak daripada ${numberWords[minOf(a, b)]}.",
         size = 80
     )
 }
@@ -202,7 +213,8 @@ private fun nextNumber() = List(ROUNDS) {
         next.toString(), wrong,
         "$start  ${start + 1}  ${start + 2}  ❓",
         "Angka berikutnya apa?",
-        size = 44
+        size = 44,
+        ulasan = "Urutannya: ${(start..next).joinToString(", ") { numberWords[it] }}."
     )
 }
 
@@ -212,7 +224,8 @@ private fun hearLetter() = List(ROUNDS) {
     val l = ('A'..'Z').random()
     choice(
         l.toString(), randomLetters(l, 2).map { it.toString() },
-        "👂", "Mana huruf $l?", "Mana huruf $l?", size = 88
+        "👂", "Mana huruf $l?", "Mana huruf $l?", size = 88,
+        ulasan = "Ini huruf $l."
     )
 }
 
@@ -221,7 +234,8 @@ private fun bigSmall() = List(ROUNDS) {
     val wrong = randomLetters(l, 2).map { it.lowercaseChar().toString() }
     choice(
         l.lowercaseChar().toString(), wrong,
-        "$l", "Mana huruf kecil dari $l?", "Mana huruf kecilnya huruf $l?", size = 110
+        "$l", "Mana huruf kecil dari $l?", "Mana huruf kecilnya huruf $l?", size = 110,
+        ulasan = "Huruf besar $l, huruf kecilnya ${l.lowercaseChar()}."
     )
 }
 
@@ -231,7 +245,8 @@ private fun firstLetter() = List(ROUNDS) {
     choice(
         letter.toString(), randomLetters(letter, 2).map { it.toString() },
         emoji, "$word dimulai dengan huruf apa?",
-        "Ini $word. $word dimulai dengan huruf apa?", size = 88
+        "Ini $word. $word dimulai dengan huruf apa?", size = 88,
+        ulasan = "$word dimulai dengan huruf $letter."
     )
 }
 
@@ -243,7 +258,8 @@ private fun missingLetter() = List(ROUNDS) {
     choice(
         up[hole].toString(), randomLetters(up[hole], 2).map { it.toString() },
         "$emoji\n$shown", "Huruf apa yang hilang?",
-        "Huruf apa yang hilang dari kata $word?", size = 48
+        "Huruf apa yang hilang dari kata $word?", size = 48,
+        ulasan = "Huruf yang hilang ${up[hole]}. ${up.toList().joinToString(", ")}, dibaca $word."
     )
 }
 
@@ -258,7 +274,8 @@ private fun spellWord() = List(ROUNDS) {
         options = up.map { it.toString() }.shuffled(),
         kind = Kind.SPELL,
         size = 88,
-        word = up
+        word = up,
+        ulasan = "${up.toList().joinToString(", ")}, dibaca $word."
     )
 }
 
@@ -267,7 +284,8 @@ private fun spellWord() = List(ROUNDS) {
 private fun colorMatch() = List(ROUNDS) {
     val (name, dot) = colors.random()
     val wrong = colors.filter { it.first != name }.shuffled().take(3).map { it.second }
-    choice(dot, wrong, "🎨", "Pilih yang warnanya $name!", size = 88)
+    choice(dot, wrong, "🎨", "Pilih yang warnanya $name!", size = 88,
+        ulasan = "Ini warna $name.")
 }
 
 private fun oddOneOut() = List(ROUNDS) {
@@ -280,6 +298,7 @@ private fun oddOneOut() = List(ROUNDS) {
         prompt = "Mana yang berbeda?",
         options = List(4) { if (it == oddIndex) odd else same },
         answer = oddIndex,
+        ulasan = "Yang ini berbeda. Gambar lainnya sama semua.",
         size = 88
     )
 }
@@ -289,7 +308,7 @@ private fun oddOneOut() = List(ROUNDS) {
 private fun guessPicture() = List(ROUNDS) {
     val (emoji, word) = vocab.random()
     val wrong = vocab.filter { it.second != word }.shuffled().take(2).map { it.second }
-    choice(word, wrong, emoji, "Ini gambar apa?", size = 88)
+    choice(word, wrong, emoji, "Ini gambar apa?", size = 88, ulasan = "Ini gambar $word.")
 }
 
 private fun animalSound() = List(ROUNDS) {
@@ -298,7 +317,8 @@ private fun animalSound() = List(ROUNDS) {
     choice(
         emoji, wrong,
         "🔊\n$written", "Siapa yang bersuara begitu?",
-        "Siapa yang bersuara $spoken?", size = 48
+        "Siapa yang bersuara $spoken?", size = 48,
+        ulasan = "${animalNames.getValue(emoji)} bersuara $spoken."
     )
 }
 
@@ -310,13 +330,15 @@ private fun followPattern() = List(ROUNDS) {
     val shown = (0 until 6).joinToString(" ") { cycle[it % len] }
     val next = cycle[6 % len]
     val wrong = colors.map { it.second }.filter { it != next }.shuffled().take(3)
-    choice(next, wrong, "$shown ❓", "Apa warna berikutnya?", size = 32)
+    val nama = cycle.map { dot -> colors.first { it.second == dot }.first }
+    choice(next, wrong, "$shown ❓", "Apa warna berikutnya?", size = 32,
+        ulasan = "Polanya ${nama.joinToString(", ")}, lalu berulang. Jadi berikutnya ${nama[6 % len]}.")
 }
 
 private fun findSame() = List(ROUNDS) {
     val target = fruits.random()
     val wrong = fruits.filter { it != target }.shuffled().take(3)
-    choice(target, wrong, target, "Cari gambar yang sama!", size = 96)
+    choice(target, wrong, target, "Cari gambar yang sama!", size = 96, ulasan = "Betul, gambarnya sama persis.")
 }
 
 // ---------- SOSIAL-EMOSIONAL ----------
@@ -324,7 +346,7 @@ private fun findSame() = List(ROUNDS) {
 private fun guessFeeling() = List(ROUNDS) {
     val (emoji, name) = feelings.random()
     val wrong = feelings.filter { it.second != name }.shuffled().take(2).map { it.second }
-    choice(name, wrong, emoji, "Dia sedang merasa apa?", size = 96)
+    choice(name, wrong, emoji, "Dia sedang merasa apa?", size = 96, ulasan = "Dia sedang merasa ${name.lowercase()}.")
 }
 
 private fun shareFairly() = List(ROUNDS) {
@@ -334,7 +356,8 @@ private fun shareFairly() = List(ROUNDS) {
     choice(
         each.toString(), wrong, rows("🍪", total),
         "$total kue dibagi rata untuk 2 teman. Masing-masing dapat berapa?",
-        size = 40
+        size = 40,
+        ulasan = "$total kue dibagi dua. Setiap teman dapat ${numberWords[each]} kue."
     )
 }
 
@@ -342,13 +365,15 @@ private fun shareFairly() = List(ROUNDS) {
 
 private fun routineSteps() = List(ROUNDS) {
     val r = routines.random()
-    choice(r.correct, r.wrong, r.emoji, r.question, size = 88)
+    choice(r.correct, r.wrong, r.emoji, r.question, size = 88,
+        ulasan = "${r.question} Jawabannya: ${r.correct}.")
 }
 
 private fun tidyUp() = List(ROUNDS) {
     val (emoji, place) = toyPlaces.random()
     val wrong = toyPlaces.map { it.second }.filter { it != place }.shuffled().take(2)
-    choice(place, wrong, emoji, "Barang ini disimpan di mana?", size = 88)
+    choice(place, wrong, emoji, "Barang ini disimpan di mana?", size = 88,
+        ulasan = "Barang ini disimpan di ${place.lowercase()}.")
 }
 
 // ---------- TAMBAHAN USIA 4-5 TAHUN ----------
@@ -356,7 +381,8 @@ private fun tidyUp() = List(ROUNDS) {
 private fun syllables() = List(ROUNDS) {
     val consonant = "bcdmnpst".random()
     val all = "aiueo".map { "$consonant$it" }.shuffled()
-    choice(all[0], all.subList(1, 3), "👂", "Mana suku kata ${all[0]}?", size = 88)
+    choice(all[0], all.subList(1, 3), "👂", "Mana suku kata ${all[0]}?", size = 88,
+        ulasan = "$consonant dan ${all[0].last()}, dibaca ${all[0]}.")
 }
 
 private val shapes = listOf(
@@ -390,12 +416,13 @@ private val manners = listOf(
 
 private fun goodManners() = List(ROUNDS) {
     val r = manners.random()
-    choice(r.correct, r.wrong, r.emoji, r.question, size = 88)
+    choice(r.correct, r.wrong, r.emoji, r.question, size = 88,
+        ulasan = "${r.question} Jawabannya: ${r.correct}.")
 }
 
 // ---------- DENGAR & UCAPKAN ----------
 
-private val contohHuruf = listOf(
+val contohHuruf = listOf(
     "Apel" to "🍎", "Bola" to "⚽", "Cicak" to "🦎", "Domba" to "🐑", "Ember" to "🪣", "Foto" to "📷",
     "Gajah" to "🐘", "Harimau" to "🐯", "Ikan" to "🐟", "Jeruk" to "🍊", "Kucing" to "🐱", "Lampu" to "💡",
     "Mobil" to "🚗", "Nanas" to "🍍", "Obat" to "💊", "Payung" to "☂️", "Quran" to "📖", "Rumah" to "🏠",
@@ -414,6 +441,7 @@ private fun sayLetters() = ('A'..'Z').map { l ->
         kind = Kind.SPEAK,
         size = 80,
         tapName = kata,
+        ulasan = "$l untuk $kata.",
         word = l.toString()
     )
 }
