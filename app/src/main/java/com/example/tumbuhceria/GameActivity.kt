@@ -140,6 +140,7 @@ class GameActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        pendengar.tutup()
         handler.removeCallbacksAndMessages(null)
         tts?.stop()
         tts?.shutdown()
@@ -477,21 +478,29 @@ class GameActivity : AppCompatActivity() {
             tombolLanjut("Mikrofon belum diizinkan. Minta bantuan orang tua.")
             return
         }
-        tombolMik.text = "👂 Aku mendengarkan..."
+        tombolMik.text = "⏳ Tunggu..."
         val huruf = rounds[index].word[0]
-        pendengar.dengar(huruf) { hasil ->
+        val kata = rounds[index].tapName
+        val siap = {
+            tombolMik.text = "👂 Bicara sekarang!"
+            tombolMik.bounce()
+        }
+        pendengar.dengar(huruf, kata, siap) { hasil, ket ->
             tombolMik.text = "🎤 Ucapkan"
             when (hasil) {
-                Pendengar.Hasil.BENAR -> celebrate("${PRAISE.random()} Huruf $huruf")
+                Pendengar.Hasil.BENAR -> celebrate("${PRAISE.random()} $huruf, $kata")
                 Pendengar.Hasil.BELUM -> {
                     missed = true
                     tombolMik.shake()
+                    // Ditampilkan agar orang tua tahu apa yang ditangkap mikrofon.
+                    binding.tvPrompt.text = "Ucapkan: $huruf, $kata\n" +
+                        if (ket.isEmpty()) "(belum terdengar)" else "(terdengar: $ket)"
                     if (++percobaan >= 3) tombolLanjut("Sudah berusaha, bagus!") else {
-                        speak("Coba lagi ya. $huruf")
                         menungguDengar = true
+                        speak("Coba lagi ya. $huruf, $kata")
                     }
                 }
-                Pendengar.Hasil.TIDAK_BISA -> tombolLanjut("Suara belum bisa dikenali. Ucapkan bersama orang tua.")
+                Pendengar.Hasil.TIDAK_BISA -> tombolLanjut("Suara belum bisa dikenali.\n$ket")
             }
         }
     }

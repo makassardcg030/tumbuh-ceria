@@ -395,14 +395,25 @@ private fun goodManners() = List(ROUNDS) {
 
 // ---------- DENGAR & UCAPKAN ----------
 
+private val contohHuruf = listOf(
+    "Apel" to "🍎", "Bola" to "⚽", "Cicak" to "🦎", "Domba" to "🐑", "Ember" to "🪣", "Foto" to "📷",
+    "Gajah" to "🐘", "Harimau" to "🐯", "Ikan" to "🐟", "Jeruk" to "🍊", "Kucing" to "🐱", "Lampu" to "💡",
+    "Mobil" to "🚗", "Nanas" to "🍍", "Obat" to "💊", "Payung" to "☂️", "Quran" to "📖", "Rumah" to "🏠",
+    "Sapi" to "🐮", "Topi" to "🧢", "Ular" to "🐍", "Vas" to "🏺", "Wortel" to "🥕", "Xilofon" to "🎼",
+    "Yoyo" to "🪀", "Zebra" to "🦓"
+)
+
 /** Seluruh alfabet berurutan; GameActivity mengambil beberapa huruf tiap sesi. */
 private fun sayLetters() = ('A'..'Z').map { l ->
+    val (kata, gambar) = contohHuruf[l - 'A']
     Round(
-        emoji = "$l ${l.lowercaseChar()}",
-        prompt = "Dengarkan, lalu ucapkan!",
-        speech = "Huruf $l. Ayo ucapkan, $l",
+        // Gambar lama seperti 🪣 dan 🪀 bisa tampil kotak di Android lama, tetapi katanya tetap tertulis.
+        emoji = "$l ${l.lowercaseChar()}\n$gambar",
+        prompt = "Ucapkan: $l, $kata",
+        speech = "$l. $kata. Ayo ucapkan, $l, $kata",
         kind = Kind.SPEAK,
-        size = 120,
+        size = 80,
+        tapName = kata,
         word = l.toString()
     )
 }
