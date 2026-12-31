@@ -48,7 +48,9 @@ object Pembaruan {
                     .map { aset.getJSONObject(it).getString("browser_download_url") }
                     .firstOrNull { it.endsWith(".apk") }
 
-                if (url != null && lebihBaru(versi, terpasang)) {
+                if (url == null && lebihBaru(versi, terpasang)) {
+                    if (beriTahu) pesan(app, "Versi $versi sedang disiapkan. Coba lagi beberapa menit.")
+                } else if (url != null && lebihBaru(versi, terpasang)) {
                     if (beriTahu) pesan(app, "Mengunduh versi $versi ...")
                     pasang(app, unduh(app, url))
                 } else if (beriTahu) {

@@ -23,7 +23,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.example.tumbuhceria.databinding.ActivityGameBinding
 import com.google.android.material.button.MaterialButton
-import java.util.Locale
 
 class GameActivity : AppCompatActivity() {
 
@@ -97,13 +96,10 @@ class GameActivity : AppCompatActivity() {
         binding.btnMusic.bindMusicToggle()
 
         // Suara dibaca dengan Text-to-Speech bawaan Android, tanpa perlu izin apa pun.
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val result = tts?.setLanguage(Locale("id", "ID"))
-                ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
-                        result != TextToSpeech.LANG_NOT_SUPPORTED
+        tts = Suara.buat(this) { mesin, siap ->
+                ttsReady = siap
                 // Mikrofon baru dibuka setelah contoh selesai dibacakan, agar tidak mendengar dirinya sendiri.
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                mesin.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
                     override fun onDone(utteranceId: String?) {
                         handler.post { if (menungguDengar) mulaiDengar() }
@@ -114,7 +110,6 @@ class GameActivity : AppCompatActivity() {
                 if (ttsReady && rounds.isNotEmpty() && binding.layoutPlay.visibility == View.VISIBLE) {
                     speak(rounds[index].speech)
                 }
-            }
         }
 
         if (game.id == "ucap_huruf") binding.btnMusic.visibility = View.GONE

@@ -2,13 +2,16 @@ package com.example.tumbuhceria.kunci
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import androidx.appcompat.app.AppCompatActivity
 import com.example.tumbuhceria.Progress
+import com.example.tumbuhceria.Suara
 import com.example.tumbuhceria.areas
 
 /** Pengaturan batas waktu, hanya bisa dibuka dengan PIN. */
@@ -60,6 +63,48 @@ class OrangTuaActivity : AppCompatActivity() {
                 gambar()
             }
         }
+    }
+
+    private var tts: TextToSpeech? = null
+
+    /** Tiap suara langsung diperdengarkan saat dipilih. */
+    private fun pilihSuara() {
+        tts?.shutdown()
+        tts = Suara.buat(this) { mesin, siap ->
+            val daftar = if (siap) Suara.daftar(mesin) else emptyList()
+            if (isFinishing || isDestroyed) return@buat
+            if (daftar.isEmpty()) {
+                Pembaruan.pesan(this, "Suara Indonesia belum ada. Tekan Unduh suara Indonesia.")
+                return@buat
+            }
+            val nama = daftar.mapIndexed { i, v ->
+                "Suara ${i + 1}" + if (v.isNetworkConnectionRequired) " (perlu internet)" else ""
+            }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Ketuk untuk mendengar")
+                .setSingleChoiceItems(nama, daftar.indexOfFirst { it.name == mesin.voice?.name }) { _, i ->
+                    Progress.setSuara(this, daftar[i].name)
+                    mesin.voice = daftar[i]
+                    mesin.speak("Halo! Ayo belajar huruf. A, Apel.", TextToSpeech.QUEUE_FLUSH, null, "contoh")
+                }
+                .setPositiveButton("Selesai", null)
+                .show()
+        }
+    }
+
+    private fun unduhSuara() {
+        val niat = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+        if (Suara.adaGoogle(this)) niat.setPackage(Suara.MESIN_GOOGLE)
+        try {
+            startActivity(niat)
+        } catch (e: ActivityNotFoundException) {
+            Pembaruan.pesan(this, "Pasang atau perbarui Speech Services by Google dari Play Store")
+        }
+    }
+
+    override fun onDestroy() {
+        tts?.shutdown()
+        super.onDestroy()
     }
 
     private fun gambar() {
@@ -143,6 +188,10 @@ class OrangTuaActivity : AppCompatActivity() {
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
             }
         }
+
+        kolom.tulisan("Suara bacaan", 20f)
+        kolom.tombol("🗣️ Pilih suara") { pilihSuara() }
+        kolom.tombol("Unduh suara Indonesia") { unduhSuara() }
 
         kolom.tombol("Cek pembaruan") { Pembaruan.cek(this, beriTahu = true) }
 
