@@ -35,6 +35,13 @@ object Progress {
         prefs(context).edit().putInt("huruf_per_sesi", jumlah).apply()
     }
 
+    /** Nama suara bacaan pilihan orang tua; null berarti otomatis. */
+    fun suara(context: Context): String? = prefs(context).getString("suara", null)
+
+    fun setSuara(context: Context, nama: String) {
+        prefs(context).edit().putString("suara", nama).apply()
+    }
+
     /** Total bintang terbaik dari semua permainan. */
     fun totalStars(context: Context): Int =
         areas.sumOf { area -> area.games.sumOf { bestStars(context, it.id) } }
